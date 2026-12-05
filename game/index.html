@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Syllable Siege — a word game with a tide</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #081120; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #eef3f8; }
+  #stage {
+    position: absolute; left: 50%; top: 50%;
+    width: 1280px; height: 720px;
+    transform-origin: center center;
+    background: linear-gradient(160deg, #0e1a2b 0%, #12283f 55%, #0e1a2b 100%);
+    overflow: hidden;
+  }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .screen { height: 100%; padding: 20px 44px; display: flex; flex-direction: column; }
+  .kicker { margin: 0 0 2px; letter-spacing: 4px; font-size: 19px; font-weight: 700; color: #4fc3f7; }
+  h1 { margin: 0; font-size: 62px; line-height: 0.95; letter-spacing: 1px; color: #f4ead5; text-shadow: 0 4px 0 #2b4a6b; }
+  .tagline { margin: 8px 0 14px; font-size: 24px; color: #cfe0ee; }
+  .tagline b { color: #f2c94c; }
+  .rules-panel {
+    background: #16283f; border: 2px solid #2b4a6b; border-radius: 16px;
+    padding: 14px 24px; margin-bottom: 16px;
+  }
+  .rules-panel h2 { margin: 0 0 8px; font-size: 22px; letter-spacing: 2px; color: #4fc3f7; }
+  .rules-panel ol { margin: 0; padding-left: 26px; font-size: 19px; line-height: 1.35; }
+  .rules-panel li { margin-bottom: 4px; }
+  .rules-panel li b { color: #f2c94c; }
+  .controls { margin: 10px 0 0; font-size: 18px; color: #9db4c8; }
+  .twist { margin: 10px 0 0; font-size: 19px; color: #7ddc8a; }
+  .big-button {
+    align-self: center; font: inherit; font-size: 27px; font-weight: 800; letter-spacing: 1px;
+    color: #1c2b3a; background: #f2c94c; border: none; border-radius: 14px;
+    padding: 13px 40px; cursor: pointer; box-shadow: 0 6px 0 #a8842a;
+  }
+  .big-button:active { transform: translateY(4px); box-shadow: 0 2px 0 #a8842a; }
+  .best-line { margin: 12px 0 0; text-align: center; font-size: 19px; color: #9db4c8; }
+  .best-line b { color: #f2c94c; }
+
+  /* ---- play screen ---- */
+  .hud { display: flex; gap: 14px; margin-bottom: 10px; }
+  .hud-box {
+    flex: 1; background: #16283f; border: 2px solid #2b4a6b; border-radius: 12px;
+    padding: 6px 18px; display: flex; justify-content: space-between; align-items: baseline;
+  }
+  .hud-box.urgent { border-color: #ff7a6e; }
+  .hud-box.urgent .hud-value { color: #ff7a6e; }
+  .hud-label { font-size: 16px; letter-spacing: 3px; color: #9db4c8; font-weight: 700; }
+  .hud-value { font-size: 28px; font-weight: 800; color: #f4ead5; }
+  .tide-banner {
+    background: #f2c94c; color: #3a2a00; border-radius: 12px; text-align: center;
+    font-size: 23px; font-weight: 700; padding: 6px 12px; margin-bottom: 6px;
+  }
+  .bounty-bar { text-align: center; font-size: 19px; color: #cfe0ee; margin-bottom: 10px; }
+  .bounty-bar b { color: #f2c94c; }
+  .board-area { flex: 1; display: flex; gap: 20px; min-height: 0; }
+  .tiles-wrap { flex: 1; display: flex; flex-direction: column; }
+  .word-bar {
+    background: #0a1626; border: 2px solid #2b4a6b; border-radius: 12px;
+    min-height: 56px; display: flex; align-items: center; justify-content: center;
+    font-size: 36px; font-weight: 800; letter-spacing: 6px; color: #f4ead5; margin-bottom: 10px;
+  }
+  .word-bar.empty { font-size: 21px; font-weight: 400; letter-spacing: 1px; color: #9db4c8; }
+  .tile-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .tile {
+    font: inherit; background: #f4ead5; color: #1c2b3a; border: none; border-radius: 12px;
+    height: 72px; cursor: pointer; position: relative;
+    box-shadow: 0 4px 0 #b8a888; display: flex; align-items: center; justify-content: center;
+  }
+  .tile:active { transform: translateY(3px); box-shadow: 0 1px 0 #b8a888; }
+  .tile-text { font-size: 34px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+  .tile.tide { background: #f2c94c; box-shadow: 0 4px 0 #a8842a; }
+  .tile.tide .tile-text { color: #3a2a00; }
+  .tile-tide {
+    position: absolute; top: 5px; right: 8px; font-size: 11px; font-weight: 800;
+    letter-spacing: 1px; color: #7a5c00;
+  }
+  .tile.used { background: #33465e; box-shadow: 0 4px 0 #22303f; }
+  .tile.used .tile-text { color: #7e93a8; }
+  .action-row { display: flex; gap: 10px; margin-top: 10px; }
+  .action {
+    flex: 1; font: inherit; font-size: 19px; font-weight: 800; cursor: pointer;
+    background: #16283f; color: #eef3f8; border: 2px solid #2b4a6b; border-radius: 12px; padding: 10px 0;
+  }
+  .action.submit { background: #2e7d46; border-color: #7ddc8a; color: #eafff0; }
+  .feedback { margin: 10px 0 0; font-size: 21px; font-weight: 700; text-align: center; min-height: 28px; }
+  .feedback.good { color: #7ddc8a; }
+  .feedback.bad { color: #ff7a6e; }
+  .feedback.info { color: #9db4c8; font-weight: 400; }
+  .side-panel {
+    width: 330px; background: #16283f; border: 2px solid #2b4a6b; border-radius: 16px;
+    padding: 16px 20px; overflow: hidden;
+  }
+  .side-panel h2 { margin: 0 0 10px; font-size: 20px; letter-spacing: 2px; color: #4fc3f7; }
+  .found-empty { color: #9db4c8; font-size: 19px; margin: 0; }
+  .found-list { list-style: none; margin: 0; padding: 0; font-size: 22px; line-height: 1.5; }
+  .found-list li { border-bottom: 1px solid #2b4a6b; padding: 3px 0; }
+  .found-list b { color: #7ddc8a; float: right; }
+  .bounty-tag { background: #f2c94c; color: #3a2a00; font-size: 13px; font-weight: 800; border-radius: 6px; padding: 2px 6px; margin-left: 6px; }
+  .best-word { margin: 14px 0 0; font-size: 19px; color: #cfe0ee; }
+  .best-word b { color: #f2c94c; }
+  .hint { margin: 14px 0 0; font-size: 17px; line-height: 1.4; color: #9db4c8; }
+
+  /* ---- break / over screens ---- */
+  .break-screen, .over-screen { align-items: center; text-align: center; }
+  .break-screen .rules-panel, .over-screen .rules-panel { width: 920px; text-align: left; }
+  .tide-preview { font-size: 21px; margin: 6px 0; }
+  .tide-preview b { color: #f2c94c; }
+  .over-columns { display: flex; gap: 32px; }
+  .over-columns > div { flex: 1; }
+  .round-list { list-style: none; margin: 0 0 12px; padding: 0; font-size: 20px; line-height: 1.5; }
+  .round-list b { color: #7ddc8a; }
+  .over-screen .found-list { font-size: 19px; }
+  .over-screen .found-list li { border-bottom: 1px solid #2b4a6b; }
+  .more-words { color: #9db4c8; font-size: 18px; margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<div id="stage" aria-label="Syllable Siege game board"></div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
